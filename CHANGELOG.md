@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/ssojet/ssojet-react/compare/react-v0.1.0...react-v0.1.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* keep connection_id and login_hint passed in params ([69719f6](https://github.com/ssojet/ssojet-react/commit/69719f65099d6b538e99a76bf485426829d6d25a))
+* keep connection_id and login_hint passed in params ([29d1ce0](https://github.com/ssojet/ssojet-react/commit/29d1ce0a7c302bd84bb455feb6e8d4c2df6a1d71))
+
 ## 0.1.0 (2026-12-15)
 
 
