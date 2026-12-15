@@ -148,8 +148,8 @@ export function SSOJetProvider({
       navigate(
         buildUrl(base, '/auth/login', {
           ...options.params,
-          connection_id: options.connectionId,
-          login_hint: options.loginHint,
+          ...(options.connectionId === undefined ? {} : { connection_id: options.connectionId }),
+          ...(options.loginHint === undefined ? {} : { login_hint: options.loginHint }),
           returnTo: safeReturnTo(options.returnTo, currentPath()),
         }),
       )
