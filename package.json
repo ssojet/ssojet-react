@@ -1,6 +1,6 @@
 {
   "name": "@ssojet/react",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "React hooks and components for SSOJet: add enterprise SSO login to a React app in minutes.",
   "keywords": [
     "react",
