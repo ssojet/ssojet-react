@@ -146,7 +146,8 @@ describe('ProtectedRoute', () => {
     window.sessionStorage.setItem(AUTO_LOGIN_KEY, String(Date.now()))
     setup(SIGNED_IN, page())
     await screen.findByText('secret')
-    expect(window.sessionStorage.getItem(AUTO_LOGIN_KEY)).toBeNull()
+    // Cleared in an effect that runs after the render: wait for it.
+    await waitFor(() => expect(window.sessionStorage.getItem(AUTO_LOGIN_KEY)).toBeNull())
   })
 })
 
