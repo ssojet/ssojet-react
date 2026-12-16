@@ -198,18 +198,53 @@ describe('per-call method', () => {
   })
 })
 
-describe('invalid methods fail loudly', () => {
+describe('an invalid logoutMethod prop fails loudly', () => {
   it('as a provider prop', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(() => markup(null, { logoutMethod: 'POST' as never })).toThrow(SSOJetReactError)
   })
+})
 
-  it('per call, without navigating', async () => {
+describe('backward compatibility: unknown per-call methods are ignored, as before', () => {
+  it('logout({ method }) with another value navigates like a plain logout()', async () => {
     const { result, onRedirect } = await ready()
-    expect(() => result.current.logout({ method: 'delete' as never })).toThrow(
-      /logoutMethod must be/,
-    )
-    expect(onRedirect).not.toHaveBeenCalled()
+    for (const method of ['POST', 'delete', '', null, 1]) {
+      act(() => result.current.logout({ method: method as never, returnTo: '/bye' }))
+    }
+    expect(onRedirect.mock.calls).toEqual(Array(5).fill(['/auth/logout?returnTo=%2Fbye']))
     expect(submit).not.toHaveBeenCalled()
+  })
+
+  it('<SignOutButton method> with another value is still a <button> attribute', () => {
+    for (const method of ['POST', 'dialog']) {
+      expect(markup(<SignOutButton {...({ method } as object)} className="btn" />)).toBe(
+        `<button type="button" method="${method}" class="btn">Log out</button>`,
+      )
+    }
+  })
+
+  it('and its click navigates like a plain logout()', () => {
+    const onRedirect = vi.fn()
+    render(
+      <SSOJetProvider fetch={async () => jsonResponse(SIGNED_IN)} onRedirect={onRedirect}>
+        <SignOutButton {...({ method: 'POST' } as object)} returnTo="/bye" />
+      </SSOJetProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+    expect(onRedirect.mock.calls).toEqual([['/auth/logout?returnTo=%2Fbye']])
+    expect(submit).not.toHaveBeenCalled()
+  })
+})
+
+describe('unknown per-call methods with a post provider', () => {
+  it('fall back to post', async () => {
+    const { result } = await ready({ logoutMethod: 'post' })
+    act(() => result.current.logout({ method: 'GET' as never }))
+    expect(submit).toHaveBeenCalledTimes(1)
+    expect(
+      markup(<SignOutButton {...({ method: 'x' } as object)} />, { logoutMethod: 'post' }),
+    ).toBe(
+      '<form action="/auth/logout" method="post"><input type="hidden" name="returnTo" value="/"/><button method="x" type="submit">Log out</button></form>',
+    )
   })
 })
