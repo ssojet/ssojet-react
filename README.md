@@ -92,7 +92,8 @@ A full working app, a Vite React front end and a Hono backend, is in
 |---|---|---|
 | `baseUrl` | `""` | Where the backend lives: `""` for the same origin, a path prefix (`/api`), or an absolute `http(s)` URL. Anything else (`javascript:`, `//host`) is refused. |
 | `refetchOnWindowFocus` | `true` | Re-check the session when the tab regains focus (at most every 5 s). |
-| `onRedirect` | `window.location.assign` | How to send the browser to login and logout. |
+| `onRedirect` | `window.location.assign` | How to send the browser to login and logout. Not used by a `'post'` logout. |
+| `logoutMethod` | `'get'` | `'post'` to log out with a form POST. See [Logging out with POST](#logging-out-with-post). |
 | `fetch` | global `fetch` | The `fetch` used for `/auth/session`. |
 
 The provider checks the session once on mount (once under `React.StrictMode`
@@ -112,10 +113,11 @@ const { user, isAuthenticated, isLoading, error, login, logout, refresh } = useA
 | `isLoading` | `true` until the first check finishes. Later checks do not set it, so the UI does not flicker. |
 | `error` | The last check's `SSOJetReactError`, or `null` |
 | `login(options?)` | Navigates to `/auth/login`. Options: `returnTo`, `connectionId`, `loginHint`, `params` |
-| `logout(options?)` | Navigates to `/auth/logout`. Options: `returnTo` |
+| `logout(options?)` | Navigates to `/auth/logout`, or POSTs to it with `logoutMethod="post"`. Options: `returnTo`, `method` (`'get'` or `'post'`, for this call) |
 | `refresh()` | Checks the session again |
 
-`login` and `logout` navigate the browser; they do not fetch. `returnTo` must
+`login` and `logout` navigate the browser (a `'post'` logout by submitting a
+form); they do not fetch. `returnTo` must
 be a same-origin path such as `/dashboard`; anything else becomes the current
 page (login) or `/` (logout), so it cannot be used for an open redirect.
 
@@ -157,6 +159,45 @@ In those cases, and with `redirectToLogin={false}`, it shows `unauthenticated`
 | `unauthenticated` | Shown when signed out and not redirecting |
 | `redirectToLogin` | Default `true` |
 | `loginOptions` | Passed to `login()` |
+
+### Logging out with POST
+
+By default `logout()` and `<SignOutButton>` navigate to `GET /auth/logout`, as
+in every earlier release. Any page on another site can do the same with a link
+or an image, and so log your users out. With `logoutMethod="post"`, `logout()`
+submits a hidden form to `POST /auth/logout` instead, and `<SignOutButton>`
+renders a real form, which works even before your JavaScript has loaded:
+
+```html
+<form action="/auth/logout" method="post">
+  <input type="hidden" name="returnTo" value="/" />
+  <button type="submit">Log out</button>
+</form>
+```
+
+A form POST is a top-level navigation, so the browser still follows the
+backend's redirect, and it sends the `Origin` and `Sec-Fetch-Site` headers the
+backend uses to refuse cross-site requests. `returnTo` is sent as a form field
+and checked the same way.
+
+```tsx
+<SSOJetProvider logoutMethod="post">
+  <SignOutButton returnTo="/bye" />            {/* POST */}
+  <SignOutButton method="get" />               {/* this button only: GET */}
+</SSOJetProvider>
+
+logout({ method: 'get' })                      // this call only: GET
+```
+
+Use `'post'` once your backend adapter accepts `POST /auth/logout`
+(`@ssojet/express`, `@ssojet/fastify`, `@ssojet/hono`, `@ssojet/nestjs` or
+`@ssojet/nextjs`; see its changelog). Against an older adapter a POST fails,
+so upgrade the backend first. `'get'` stays the default for now; **the next
+major version makes `'post'` the default.**
+
+In `'post'` mode `<SignOutButton>` is a `<button>` inside a `<form>`; the
+button attributes you pass go on the button. A `'post'` `logout()` needs a
+document, and does not call `onRedirect`.
 
 ## Sign a user in through one customer's identity provider
 
