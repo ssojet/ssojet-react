@@ -49,8 +49,13 @@ function submitted() {
   }
 }
 
+// React 18 writes <form method action>, React 19 <form action method>: same element.
+function sameAttrOrder(html: string) {
+  return html.replace(/<form method="post" action="([^"]*)">/g, '<form action="$1" method="post">')
+}
+
 function markup(ui: ReactNode, props: Props = {}) {
-  return renderToStaticMarkup(<SSOJetProvider {...props}>{ui}</SSOJetProvider>)
+  return sameAttrOrder(renderToStaticMarkup(<SSOJetProvider {...props}>{ui}</SSOJetProvider>))
 }
 
 describe('backward compatibility: the default is the GET logout of earlier releases', () => {

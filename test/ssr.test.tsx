@@ -6,6 +6,10 @@ import { SSOJetReactError } from '../src/errors.js'
 import { SSOJetProvider, useAuth } from '../src/provider.js'
 import type { AuthContextValue } from '../src/types.js'
 
+// React 18 writes <form method action>, React 19 <form action method>: same element.
+const sameAttrOrder = (html: string) =>
+  html.replace(/<form method="post" action="([^"]*)">/g, '<form action="$1" method="post">')
+
 let auth: AuthContextValue | undefined
 function Grab() {
   auth = useAuth()
@@ -27,10 +31,12 @@ describe('server-side rendering', () => {
       ),
     ).toBe('<button type="button">Log out</button>')
     expect(
-      renderToString(
-        <SSOJetProvider logoutMethod="post">
-          <SignOutButton returnTo="/bye" />
-        </SSOJetProvider>,
+      sameAttrOrder(
+        renderToString(
+          <SSOJetProvider logoutMethod="post">
+            <SignOutButton returnTo="/bye" />
+          </SSOJetProvider>,
+        ),
       ),
     ).toBe(
       '<form action="/auth/logout" method="post"><input type="hidden" name="returnTo" value="/bye"/><button type="submit">Log out</button></form>',
