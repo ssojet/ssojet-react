@@ -4,5 +4,5 @@ import { afterEach } from 'vitest'
 // Testing Library only cleans up automatically when test globals are enabled.
 afterEach(() => {
   cleanup()
-  window.sessionStorage.clear()
+  if (typeof window !== 'undefined') window.sessionStorage.clear()
 })
