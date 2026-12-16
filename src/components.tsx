@@ -8,7 +8,7 @@ import {
 } from 'react'
 import { LogoutContext, useAuth } from './provider.js'
 import type { LoginOptions, LogoutOptions } from './types.js'
-import { checkLogoutMethod, safeReturnTo } from './url.js'
+import { isLogoutMethod, safeReturnTo } from './url.js'
 
 /** Renders its children only once the user is known to be signed in. */
 export function SignedIn({ children }: { children?: ReactNode }) {
@@ -65,10 +65,15 @@ export interface SignOutButtonProps extends ButtonProps, LogoutOptions {}
  * submit button inside a `<form method="post">`, so it works before the
  * page's JavaScript has loaded.
  */
-export function SignOutButton({ returnTo, method, children, ...rest }: SignOutButtonProps) {
+export function SignOutButton({ returnTo, children, ...props }: SignOutButtonProps) {
   const { logout } = useAuth()
   const config = useContext(LogoutContext)
-  if (checkLogoutMethod(method ?? config.method) === 'post') {
+  // Earlier releases passed `method` through to the <button> like any other
+  // attribute. Only 'get' and 'post' are taken; anything else still goes through.
+  const { method, ...withoutMethod } = props
+  const picked = isLogoutMethod(method) ? method : undefined
+  const rest = picked === undefined ? props : withoutMethod
+  if ((picked ?? config.method) === 'post') {
     return (
       <form method="post" action={`${config.base}/auth/logout`}>
         <input type="hidden" name="returnTo" value={safeReturnTo(returnTo, '/')} />
@@ -85,7 +90,7 @@ export function SignOutButton({ returnTo, method, children, ...rest }: SignOutBu
       onClick={() =>
         logout({
           ...(returnTo !== undefined ? { returnTo } : {}),
-          ...(method !== undefined ? { method } : {}),
+          ...(picked !== undefined ? { method: picked } : {}),
         })
       }
     >

@@ -17,6 +17,7 @@ import {
   currentPath,
   type LogoutMethod,
   normalizeBaseUrl,
+  pickLogoutMethod,
   postLogout,
   safeReturnTo,
 } from './url.js'
@@ -187,7 +188,7 @@ export function SSOJetProvider({
       // page. Clearing the user here first would make <ProtectedRoute> see
       // "signed out" and start a login that overrides this logout.
       const returnTo = safeReturnTo(options.returnTo, '/')
-      if (checkLogoutMethod(options.method ?? method) === 'get') {
+      if (pickLogoutMethod(options.method, method) === 'get') {
         navigate(buildUrl(base, '/auth/logout', { returnTo }))
       } else if (!postLogout(base, returnTo)) {
         throw new SSOJetReactError('invalid_config', 'A "post" logout() needs a browser')
