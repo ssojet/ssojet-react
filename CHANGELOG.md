@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/ssojet/ssojet-react/compare/react-v0.1.1...react-v0.2.0) (2026-12-17)
+
+
+### Features
+
+* opt-in POST logout with logoutMethod ([#7](https://github.com/ssojet/ssojet-react/issues/7)) ([b2efc86](https://github.com/ssojet/ssojet-react/commit/b2efc8657504a636224a9bf674912054cb3c36ed))
+
 ## [0.1.1](https://github.com/ssojet/ssojet-react/compare/react-v0.1.0...react-v0.1.1) (2026-12-15)
 
 
