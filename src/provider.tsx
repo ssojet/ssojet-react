@@ -11,7 +11,16 @@ import {
 import { SSOJetReactError } from './errors.js'
 import { fetchSession, isAbort } from './session.js'
 import type { AuthContextValue, LoginOptions, LogoutOptions, SessionResponse } from './types.js'
-import { buildUrl, currentPath, normalizeBaseUrl, safeReturnTo } from './url.js'
+import {
+  buildUrl,
+  checkLogoutMethod,
+  currentPath,
+  type LogoutMethod,
+  normalizeBaseUrl,
+  pickLogoutMethod,
+  postLogout,
+  safeReturnTo,
+} from './url.js'
 
 export interface SSOJetProviderProps {
   children?: ReactNode
@@ -26,8 +35,16 @@ export interface SSOJetProviderProps {
   /**
    * How to send the browser to login/logout. Defaults to
    * `window.location.assign`. Override for tests or a custom navigation.
+   * Not used by a `'post'` logout, which submits a form instead.
    */
   onRedirect?: (url: string) => void
+  /**
+   * How `logout()` and `<SignOutButton>` reach `/auth/logout`. Default
+   * `'get'`, which works with every backend adapter. `'post'` is safe against
+   * cross-site logout and needs a backend adapter that accepts
+   * `POST /auth/logout`. The default becomes `'post'` in the next major version.
+   */
+  logoutMethod?: LogoutMethod
   /** The `fetch` to use. Defaults to the global `fetch`. */
   fetch?: typeof fetch
 }
@@ -43,6 +60,11 @@ const FOCUS_THROTTLE_MS = 5_000
 const MAX_TIMER_MS = 24 * 60 * 60 * 1000
 
 export const AuthContext = createContext<AuthContextValue | null>(null)
+/** What <SignOutButton> needs to render a logout form. Not part of the public API. */
+export const LogoutContext = createContext<{ base: string; method: LogoutMethod }>({
+  base: '',
+  method: 'get',
+})
 
 export function SSOJetProvider({
   children,
@@ -50,10 +72,13 @@ export function SSOJetProvider({
   refetchOnWindowFocus = true,
   onRedirect,
   fetch: fetchProp,
+  logoutMethod,
 }: SSOJetProviderProps) {
   // Validate on every render that changes it: a bad baseUrl is a programming
   // error and must fail loudly, not navigate the window somewhere unexpected.
   const base = useMemo(() => normalizeBaseUrl(baseUrl), [baseUrl])
+  const method = useMemo(() => checkLogoutMethod(logoutMethod ?? 'get'), [logoutMethod])
+  const logoutConfig = useMemo(() => ({ base, method }), [base, method])
 
   const [state, setState] = useState<State>({ session: null, isLoading: true, error: null })
 
@@ -162,9 +187,14 @@ export function SSOJetProvider({
       // State is left as it is: the navigation ends the session and leaves the
       // page. Clearing the user here first would make <ProtectedRoute> see
       // "signed out" and start a login that overrides this logout.
-      navigate(buildUrl(base, '/auth/logout', { returnTo: safeReturnTo(options.returnTo, '/') }))
+      const returnTo = safeReturnTo(options.returnTo, '/')
+      if (pickLogoutMethod(options.method, method) === 'get') {
+        navigate(buildUrl(base, '/auth/logout', { returnTo }))
+      } else if (!postLogout(base, returnTo)) {
+        throw new SSOJetReactError('invalid_config', 'A "post" logout() needs a browser')
+      }
     },
-    [base, navigate],
+    [base, navigate, method],
   )
 
   const value = useMemo<AuthContextValue>(() => {
@@ -180,7 +210,11 @@ export function SSOJetProvider({
     }
   }, [state, login, logout, check])
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  return (
+    <AuthContext.Provider value={value}>
+      <LogoutContext.Provider value={logoutConfig}>{children}</LogoutContext.Provider>
+    </AuthContext.Provider>
+  )
 }
 
 /** Everything about the current session, plus `login`, `logout` and `refresh`. */

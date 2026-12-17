@@ -1,3 +1,5 @@
+import type { LogoutMethod } from './url.js'
+
 /** The signed-in user, as returned by `GET /auth/session`. */
 export interface SSOJetUser {
   /** Stable user identifier (the ID token's `sub`). */
@@ -29,6 +31,8 @@ export interface LoginOptions {
 export interface LogoutOptions {
   /** Same-origin path to land on after logout. Defaults to `/`. */
   returnTo?: string
+  /** Overrides the provider's `logoutMethod` for this call. */
+  method?: LogoutMethod
 }
 
 /** What `useAuth()` returns. */
@@ -41,7 +45,10 @@ export interface AuthContextValue {
   error: import('./errors.js').SSOJetReactError | null
   /** Navigate the browser to the backend's login route. */
   login: (options?: LoginOptions) => void
-  /** Navigate the browser to the backend's logout route. */
+  /**
+   * Send the browser to the backend's logout route: a navigation, or with
+   * `logoutMethod: 'post'` a form submission.
+   */
   logout: (options?: LogoutOptions) => void
   /** Ask the backend again who is signed in. */
   refresh: () => Promise<void>

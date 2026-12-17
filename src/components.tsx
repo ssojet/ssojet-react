@@ -1,6 +1,14 @@
-import { type ButtonHTMLAttributes, type ReactNode, useEffect, useRef, useState } from 'react'
-import { useAuth } from './provider.js'
+import {
+  type ButtonHTMLAttributes,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
+import { LogoutContext, useAuth } from './provider.js'
 import type { LoginOptions, LogoutOptions } from './types.js'
+import { isLogoutMethod, safeReturnTo } from './url.js'
 
 /** Renders its children only once the user is known to be signed in. */
 export function SignedIn({ children }: { children?: ReactNode }) {
@@ -50,14 +58,41 @@ export function SignInButton({
 
 export interface SignOutButtonProps extends ButtonProps, LogoutOptions {}
 
-/** A `<button>` that logs out. Children default to "Log out". */
-export function SignOutButton({ returnTo, children, ...rest }: SignOutButtonProps) {
+/**
+ * A `<button>` that logs out. Children default to "Log out".
+ *
+ * With `method="post"` (or the provider's `logoutMethod="post"`) it is a
+ * submit button inside a `<form method="post">`, so it works before the
+ * page's JavaScript has loaded.
+ */
+export function SignOutButton({ returnTo, children, ...props }: SignOutButtonProps) {
   const { logout } = useAuth()
+  const config = useContext(LogoutContext)
+  // Earlier releases passed `method` through to the <button> like any other
+  // attribute. Only 'get' and 'post' are taken; anything else still goes through.
+  const { method, ...withoutMethod } = props
+  const picked = isLogoutMethod(method) ? method : undefined
+  const rest = picked === undefined ? props : withoutMethod
+  if ((picked ?? config.method) === 'post') {
+    return (
+      <form method="post" action={`${config.base}/auth/logout`}>
+        <input type="hidden" name="returnTo" value={safeReturnTo(returnTo, '/')} />
+        <button {...rest} type="submit">
+          {children ?? 'Log out'}
+        </button>
+      </form>
+    )
+  }
   return (
     <button
       type="button"
       {...rest}
-      onClick={() => logout(returnTo !== undefined ? { returnTo } : {})}
+      onClick={() =>
+        logout({
+          ...(returnTo !== undefined ? { returnTo } : {}),
+          ...(picked !== undefined ? { method: picked } : {}),
+        })
+      }
     >
       {children ?? 'Log out'}
     </button>
